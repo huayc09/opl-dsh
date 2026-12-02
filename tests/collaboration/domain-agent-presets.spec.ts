@@ -321,6 +321,32 @@ describe('OPL domain Agent projection', () => {
     expect(JSON.stringify(persona)).not.toContain('{{')
   })
 
+  it('uses alpha.3 document tools and DSH-compatible Skill names', () => {
+    const definition = domainAgentPresetDefinition({
+      packageId: 'mas',
+      name: 'Med Auto Science',
+      description: '医学研究与论文工作。',
+      shortcutId: 'research',
+      visibleEntry: 'med-autoscience:med-autoscience',
+      requiredSkillIds: ['specialty'],
+      skillsDirectory,
+    })
+    expect(definition.plugins).toContainEqual({
+      id: 'tool-document',
+      name: '@deepseek-ai/dsh-tool-document',
+    })
+    expect(definition.plugins.some((plugin) => plugin.id === 'tool-office')).toBe(false)
+    const persona = definition.plugins.find((row) => row.id === 'persona')
+    const prefix = String(persona?.config?.prefix)
+    const skillInstruction = prefix
+      .split('\n')
+      .find((line) => line.startsWith('Before doing domain work,'))
+    expect(skillInstruction).toBe(
+      'Before doing domain work, load every required Skill with the official skill tool: specialty, med-autoscience.',
+    )
+    expect(skillInstruction).not.toContain('med-autoscience:med-autoscience')
+  })
+
   it('composes official session tools without mounting profile management', () => {
     const [agent] = parseDomainAgentProjection(projection())
     const { plugins } = domainAgentPresetDefinition(agent!)
