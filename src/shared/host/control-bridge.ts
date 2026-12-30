@@ -15,7 +15,6 @@ const allowed: Readonly<Record<string, readonly string[]>> = {
     'cancel',
     'rename',
     'selectModel',
-    'modelCatalog',
     'permissions',
     'selectPermissions',
     'updateQueue',
@@ -27,6 +26,7 @@ const allowed: Readonly<Record<string, readonly string[]>> = {
   // Official DSH derives Session membership from the workspace supplied to
   // session.create; it does not export a workspace.moveSession Remote method.
   workspace: ['follow'],
+  models: ['catalog'],
   oplSuite: ['setupUrl', 'setupStatus', 'finishSetup'],
   oplGatewayAccount: ['status', 'refresh'],
   oplCoordination: ['coordination-status'],

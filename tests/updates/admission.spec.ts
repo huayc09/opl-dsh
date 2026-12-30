@@ -1,7 +1,8 @@
 /** Admission exclusion, non-invasive Host activity inspection, and update freeze state. */
 import { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../support/session.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   UpdateAdmission,
@@ -75,7 +76,7 @@ class TestAgent {
     id = 'session-input',
   ) {
     this.id = SessionId(id)
-    this.session = Session.create(this.id)
+    this.session = createTestSession(this.id)
   }
 
   send(input: UserMessage, target: 'next-turn' | 'next-step', wakeup: boolean): void {

@@ -1,4 +1,5 @@
-import type { ModelCatalog, ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { ANTIGRAVITY_GOOGLE_PROVIDER } from '../../shared/models.ts'
 import { parseGoogleAccountTier as googleTier } from '../../shared/google-account-models.ts'
 

@@ -4,10 +4,10 @@ import { join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, type GenerateOptions } from '@deepseek-ai/dsh-llm'
 import {
-  Session,
   SessionId,
   SessionLogOffset,
   SESSION_FORMAT_VERSION,
+  type Session,
   type SessionEvent,
   type SessionHeader,
 } from '@deepseek-ai/dsh-session'
@@ -20,6 +20,7 @@ import { defaultExecutionCatalog, ExecutionCatalogStore } from '../../src/execut
 import { HarnessService } from '../../src/execution/host/harness.ts'
 import { HarnessSessionStore } from '../../src/execution/host/session-store.ts'
 import { testPeerConnection } from '../test-peer.ts'
+import { createTestSession, restoreTestSession } from '../support/session.ts'
 
 const fixture = resolve('tests/execution/ofm-vibe-usage/fixtures/vibe-acp-agent.mjs')
 const ref = { provider: 'our-free-model', model: VIBE_MODEL }
@@ -73,7 +74,7 @@ async function restoreNative(session: Session, path: string): Promise<Session> {
   })
   for (const event of events) restore.decodeRow(event)
   const artifact = restore.finish()
-  return Session.fromRestore(
+  return restoreTestSession(
     SessionId(artifact.header.id),
     artifact.events as unknown as readonly SessionEvent[],
     artifact.header as unknown as SessionHeader,
@@ -143,7 +144,7 @@ async function setup(mode = 'normal') {
   }
 
   const nativeId = SessionId('native-vibe-session')
-  let nativeSession = Session.create(nativeId, undefined, {
+  let nativeSession = createTestSession(nativeId, undefined, {
     version: SESSION_FORMAT_VERSION,
     id: nativeId,
     createdAt: 0,
@@ -169,8 +170,8 @@ async function setup(mode = 'normal') {
       snapshot: () => ({ values: { modelSelection: { next: ref } } }),
     },
     typertGateway: {
-      invoke: async ({ method }: { method: string }) => {
-        if (method === 'modelCatalog') return { default: ref, groups: [] }
+      invoke: async ({ namespace, method }: { namespace: string; method: string }) => {
+        if (namespace === 'models' && method === 'catalog') return { default: ref, groups: [] }
         if (['selectModel', 'rename', 'cancel'].includes(method)) return {}
         throw Error(`Unexpected native invocation: ${method}`)
       },
@@ -370,7 +371,7 @@ describe('Vibe usage through the real HarnessService', () => {
       const root = await mkdtemp(join(tmpdir(), 'opl-vibe-invalid-context-'))
       roots.push(root)
       const id = SessionId('invalid-context-session')
-      const session = Session.create(id, undefined, {
+      const session = createTestSession(id, undefined, {
         version: SESSION_FORMAT_VERSION,
         id,
         createdAt: 0,

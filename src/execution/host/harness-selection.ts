@@ -2,7 +2,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent/types'
-import type { ModelCatalog, ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { invokeHostRemote } from '../../compat/host/remote-invocation.ts'
@@ -390,8 +391,8 @@ export async function reasoningPreflightAdmitted(
     definition.modelRef.provider === MINIMAX_CODE_PROVIDER
   ) {
     const nativeCatalog = (await invokeHostRemote(host.ctx, {
-      namespace: 'session',
-      method: 'modelCatalog',
+      namespace: 'models',
+      method: 'catalog',
       args: {},
     })) as ModelCatalog
     const reasoning = nativeCatalog.groups
@@ -587,8 +588,8 @@ export async function selectionForModel(
   if (host.cliOwnsEffort(selected, host.knownHarnesses)) return ref
   if (adapter?.capabilities.reasoning === 'none') return ref
   const catalog = (await invokeHostRemote(host.ctx, {
-    namespace: 'session',
-    method: 'modelCatalog',
+    namespace: 'models',
+    method: 'catalog',
     args: {},
   })) as ModelCatalog
   const reasoning = catalog.groups

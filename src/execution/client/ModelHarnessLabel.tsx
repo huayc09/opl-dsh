@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type {
   ModelCatalogModel,
   ModelProviderGroup,
-} from '@deepseek-ai/dsh-api-session-controller/types'
+} from '@deepseek-ai/dsh-api-settings-controller/types'
 import css from './ModelHarnessLabel.module.css'
 import { resolveModelHarnessBadge, type ExecutionLabelStore } from './execution-label-store.ts'
 

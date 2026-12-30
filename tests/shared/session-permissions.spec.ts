@@ -1,7 +1,9 @@
 import { expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { sessionPermissions } from '../../src/compat/host/session-permissions.ts'
 function fixture(running = false) {
@@ -56,10 +58,11 @@ it('rejects changes during execution and rejects unknown or missing presets befo
 it('uses the official open turn even when the resolved driver is idle', async () => {
   const ctx = new Context()
   try {
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(SessionStore)
-    const session = ctx.sessions.create(SessionId('permissions-session'))
+    const session = await createLiveSession(ctx, { id: SessionId('permissions-session') })
     const { owner } = fixture()
     ctx.provide('permissionPresets', owner)
     ctx.provide('sessionController', {

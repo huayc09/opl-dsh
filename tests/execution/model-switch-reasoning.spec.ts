@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../support/session.ts'
 import { createUserMessage, type GenerateOptions } from '@deepseek-ai/dsh-llm'
 import type { ModelCatalog, ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
 import { HarnessService } from '../../src/execution/host/harness.ts'
@@ -27,7 +28,7 @@ afterEach(async () => {
 async function setup() {
   const root = await mkdtemp(join(tmpdir(), 'opl-model-switch-'))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
-  const session = Session.create(SessionId('session-model-switch'), [], {
+  const session = createTestSession(SessionId('session-model-switch'), [], {
     version: SESSION_FORMAT_VERSION,
     id: SessionId('session-model-switch'),
     createdAt: Date.now(),
@@ -112,10 +113,19 @@ async function setup() {
       },
     },
     typertGateway: {
-      invoke: async ({ method, args }: { method: string; args?: { request: ModelSelection } }) => {
-        if (method === 'modelCatalog') return { default: defaultSelection, groups }
-        if (method === 'selectModel') return select(args!.request)
-        throw Error('Unexpected method: ' + method)
+      invoke: async ({
+        namespace,
+        method,
+        args,
+      }: {
+        namespace: string
+        method: string
+        args?: { request: ModelSelection }
+      }) => {
+        if (namespace === 'models' && method === 'catalog')
+          return { default: defaultSelection, groups }
+        if (namespace === 'session' && method === 'selectModel') return select(args!.request)
+        throw Error(`Unexpected remote: ${namespace}/${method}`)
       },
     },
   } as unknown as Context

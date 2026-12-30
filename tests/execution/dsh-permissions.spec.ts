@@ -1,12 +1,13 @@
 import { expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import type { HarnessSession } from '../../src/execution/contracts/sessions.ts'
 import { connectDsh } from '../../src/execution/host/adapters/dsh.ts'
+import { createTestSession } from '../support/session.ts'
 import { testPeerConnection } from '../test-peer.ts'
 
 function setup(sandbox: HarnessSession['sandbox']) {
-  const session = Session.create(SessionId('session-harness-permission'))
+  const session = createTestSession(SessionId('session-harness-permission'))
   const set = vi.fn()
   const attachSession = vi.fn(async () => {})
   const ctx = {

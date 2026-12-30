@@ -4,7 +4,7 @@ import { LlmError } from '../../../shared/llm-error.ts' /**
  * `buildModelCatalog` and `modelAvailable` in the official session controller only read
  * `ctx.llm.listProviders()` / `listModels()`, so adding references to the execution
  * catalog alone would leave the models unselectable. Registering a real adapter through
- * the public `ctx.llm.registerAdapter` extension point is what makes `session/modelCatalog`,
+ * the public `ctx.llm.registerAdapter` extension point is what makes `models/catalog`,
  * `selectModel` and the `llm/stream` interception agree on the same models.
  *
  * The provider exposes no credential of its own: authentication belongs to the official

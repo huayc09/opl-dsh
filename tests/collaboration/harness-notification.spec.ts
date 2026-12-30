@@ -21,6 +21,7 @@ import { join, resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import Storage, { type KvUnit, type StorageBackend } from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -200,6 +201,7 @@ function deployment(root: string, initial: DeploymentOptions = {}) {
     next.storage.backend.register('fixture', backend)
     next.provide('storageDomain')
     next.set('storageDomain', new DomainFacility(next, { backend: 'fixture' }))
+    await next.plugin(MemorySessionDataService)
     next.provide('sessions')
     next.set('sessions', { get: () => undefined } as unknown as Context['sessions'])
     await next.plugin(SessionProjectionRegistry)

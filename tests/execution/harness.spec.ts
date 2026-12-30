@@ -48,6 +48,8 @@ import type { HarnessSession } from '../../src/execution/contracts/sessions.ts'
 import { HARNESS_INPUT_MAX_LENGTH } from '../../src/execution/host/harness-input.ts'
 import { HISTORY_NOTICE } from '../../src/execution/host/multimodal-prompt.ts'
 import { NativeHarnessConversations } from '../../src/execution/host/native-conversations.ts'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../support/session.ts'
 const cleanups: (() => Promise<unknown>)[] = []
 afterEach(async () => {
   vi.unstubAllEnvs()
@@ -801,10 +803,10 @@ async function nativeSetup(
     },
     sessionProjections: { snapshot: () => ({ values: { modelSelection: { next: current } } }) },
     typertGateway: {
-      invoke: async ({ method, args }: any) => {
-        if (method === 'modelCatalog')
+      invoke: async ({ namespace, method, args }: any) => {
+        if (namespace === 'models' && method === 'catalog')
           return initialCatalog ? initialCatalog() : { default: current, groups: [] }
-        if (method === 'selectModel') {
+        if (namespace === 'session' && method === 'selectModel') {
           const { provider, model } = args.request
           current = { provider, model }
         }
@@ -830,7 +832,6 @@ async function nativeSetup(
 
 describe('official role execution binding', () => {
   it('pins the exact combination and only narrows inherited permission', async () => {
-    const { Session, SessionId } = await import('@deepseek-ai/dsh-session')
     const f = await nativeSetup()
     const catalog = await f.service.executionCatalog()
     const codex = catalog.combinations.find((item) => item.harnessRef === 'codex')!
@@ -838,7 +839,7 @@ describe('official role execution binding', () => {
     Object.assign(f.ctx.llm, { resolveModelInfo: async () => ({ id: codex.modelRef.model }) })
     const permission = vi.fn()
     Object.assign(f.ctx.permissionPresets, { set: permission })
-    const inherited = Session.create(SessionId('inherited-permission-member'))
+    const inherited = createTestSession(SessionId('inherited-permission-member'))
     await f.service.bindRoleCombination(
       { id: inherited.id, session: inherited, model: { select: vi.fn() } } as never,
       codex.id,
@@ -854,7 +855,7 @@ describe('official role execution binding', () => {
       ...catalog,
       combinations: [...catalog.combinations, restricted],
     })
-    const session = Session.create(SessionId('official-role-member'))
+    const session = createTestSession(SessionId('official-role-member'))
     const select = vi.fn()
     const agent = { id: session.id, session, model: { select } }
     await f.service.bindRoleCombination(agent as never, restricted.id)
@@ -1266,9 +1267,8 @@ describe('external input rejection and replay', { timeout: 15_000 }, () => {
 })
 
 it('reads saved edit choices while the original model is absent without launching a CLI', async () => {
-  const { Session, SessionId } = await import('@deepseek-ai/dsh-session')
   const f = await nativeSetup([])
-  const real = Session.create(SessionId('saved-edit-session'))
+  const real = createTestSession(SessionId('saved-edit-session'))
   real.append(
     'user/message',
     createUserMessage({
@@ -1362,6 +1362,11 @@ describe('native conversation combinations', () => {
         args: { request: { sessionId: session.id } },
       }),
     )
+    expect(
+      invoke.mock.calls.some(
+        ([request]) => request.namespace === 'session' && request.method === 'modelCatalog',
+      ),
+    ).toBe(false)
     expect(
       invoke.mock.calls.some(([request]) => ['create', 'prompt'].includes(request.method)),
     ).toBe(false)
@@ -3647,11 +3652,10 @@ it.each([
       mode === true || mode === 'ephemeral-unsent' || mode === 'ephemeral-ready-restart'
     const quota = mode === 'quota' || mode === 'quota-restart'
     const rejected = quota || prepared || mode === 'unsent' || mode === 'ephemeral-unsent'
-    const { Session, SessionId } = await import('@deepseek-ai/dsh-session')
     const ref = { provider: 'opl-gateway', model: 'codex::gpt-test-model' }
     const f = await nativeSetup([{ id: ref.model, name: 'Codex' }])
-    const seed = Session.create(SessionId('native-session'))
-    const real = Session.create(seed.id, undefined, { ...seed.header, cwd: f.root })
+    const seed = createTestSession(SessionId('native-session'))
+    const real = createTestSession(seed.id, undefined, { ...seed.header, cwd: f.root })
     const adapter = adapterFor('codex', ref)!
     vi.spyOn(adapter, 'available').mockResolvedValue({ available: true })
     vi.spyOn(adapter, 'prepare').mockResolvedValue({

@@ -1,5 +1,6 @@
 import type { PendingCombination } from './pending-combination.ts'
-import type { ModelCatalog, ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { ExecutionCall } from '../../shared/client/remote-call.ts'
 import {
   ANTIGRAVITY_GOOGLE_PROVIDER,

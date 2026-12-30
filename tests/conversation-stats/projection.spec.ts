@@ -1,20 +1,27 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId, SessionLogOffset, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionEvent } from '@deepseek-ai/dsh-session'
+import {
+  MemorySessionDataService,
+  checkpointRowsOf,
+  restoreCheckpoint,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
 import {
   createAssistantMessage,
   createSystemMessage,
   createUserMessage,
 } from '@deepseek-ai/dsh-llm'
-import SessionProjectionRegistry, {
-  type ProjectionCheckpoint,
-} from '@deepseek-ai/dsh-session-projection'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import * as plugin from '../../src/conversation-stats/host/index.ts'
 import { conversationCountsProjection as projection } from '../../src/conversation-stats/host/projection.ts'
 import { MESSAGE_EDIT_SOURCE } from '../../src/execution/contracts/message-edit.ts'
+import { createTestSessionWithService, testSessionData } from '../support/session.ts'
 
-function history(publish: (session: Session, event: SessionEvent) => void = () => {}) {
-  const session = Session.create(SessionId('conversation-counts'))
+function history(
+  publish: (session: Session, event: SessionEvent) => void = () => {},
+  service = testSessionData,
+) {
+  const session = createTestSessionWithService(service, SessionId('conversation-counts'))
   function append<T extends Parameters<Session['append']>[0]>(
     type: T,
     data: Parameters<Session['append']>[1],
@@ -318,6 +325,7 @@ afterEach(async () => {
 async function registry() {
   const ctx = new Context()
   cleanups.push(() => ctx.fiber.dispose())
+  new MemorySessionDataService(ctx)
   const projections = new SessionProjectionRegistry(ctx)
   const fork = await ctx.plugin(plugin)
   return { ctx, projections, fork }
@@ -327,6 +335,7 @@ describe('official projection lifecycle', () => {
   it('fails plugin activation when asynchronous registration rejects', async () => {
     const ctx = new Context()
     cleanups.push(() => ctx.fiber.dispose())
+    new MemorySessionDataService(ctx)
     const projections = new SessionProjectionRegistry(ctx)
     await projections.register({ ...projection, stateVersion: projection.stateVersion + 1 })
     await expect(ctx.plugin(plugin)).rejects.toThrow('already registered at stateVersion 2')
@@ -334,11 +343,14 @@ describe('official projection lifecycle', () => {
 
   it('publishes count changes only and refolds the log after plugin disposal and reload', async () => {
     const r = await registry()
+    const h = history(
+      (session, event) => r.ctx.emit('session/event', session, event),
+      r.ctx.sessionData,
+    )
     const changes: unknown[] = []
     r.projections.onChanged((_session, key, value) => {
       if (key === 'oplConversationCounts') changes.push(value)
     })
-    const h = history((session, event) => r.ctx.emit('session/event', session, event))
     expect(r.projections.snapshot(h.session).values.oplConversationCounts).toEqual({
       turns: 0,
       steps: 0,
@@ -371,8 +383,8 @@ describe('official projection lifecycle', () => {
   })
 
   it('restores a pending edit across a JSON checkpoint and folds only the durable tail', async () => {
-    const { projections } = await registry()
-    const h = history()
+    const { ctx, projections } = await registry()
+    const h = history(undefined, ctx.sessionData)
     h.begin(1)
     const target = h.user('original')
     h.close(1)
@@ -380,66 +392,52 @@ describe('official projection lifecycle', () => {
     const head = Number(h.session.seq) - 1
     h.begin(2)
     h.marker(2, Number(target.seq), head, 'checkpoint-edit')
-    const checkpoint = JSON.parse(
-      JSON.stringify(projections.checkpoint(h.session)),
-    ) as ProjectionCheckpoint
-    expect(projections.viewCheckpoint(checkpoint).oplConversationCounts).toEqual({
-      turns: 1,
-      steps: 1,
+    const checkpoint = JSON.parse(JSON.stringify(checkpointRowsOf(ctx, h.session)))
+    const logAt = () => ({
+      header: h.session.header,
+      events: h.events(),
+      inheritedEventCount: h.session.inheritedEventCount,
+      eventState: 'shared-frozen' as const,
     })
+    expect(
+      restoreCheckpoint(ctx, checkpoint, logAt()).snapshot.values.oplConversationCounts,
+    ).toEqual({ turns: 1, steps: 1 })
     h.user('replacement', 'checkpoint-edit')
     h.close(2)
     h.end(2)
-    const floor = projections.restoreFloor(checkpoint)!
-    const restored = projections.restore(
-      checkpoint,
-      h.events().filter((event) => Number(event.seq) >= floor),
-      floor,
-      h.session.header,
-      h.session.inheritedEventCount,
-    )
+    const restored = restoreCheckpoint(ctx, checkpoint, logAt())
     expect(restored.snapshot.values.oplConversationCounts).toEqual({ turns: 1, steps: 1 })
     expect(restored.snapshot.values.oplConversationCounts).toEqual(h.counts())
-    expect(projections.viewCheckpoint(restored.checkpoint).oplConversationCounts).toEqual(
-      h.counts(),
-    )
+    expect(restored.checkpoint.oplConversationCounts!.val.counts).toEqual(h.counts())
     expect(projections.snapshot(h.session).values.oplConversationCounts).toEqual(h.counts())
   })
 
   it('requires full-log replay for absent or old-version state and rejects a corrupt cached count', async () => {
-    const { projections } = await registry()
-    const h = history()
+    const { ctx } = await registry()
+    const h = history(undefined, ctx.sessionData)
     h.begin(1)
     h.user('retained')
     h.close(1)
     h.end(1)
-    const checkpoint = projections.checkpoint(h.session)
+    const checkpoint = checkpointRowsOf(ctx, h.session)
     const row = checkpoint.oplConversationCounts!
     const old = { oplConversationCounts: { ...row, ver: row.ver - 1 } }
-    expect(projections.viewCheckpoint(old)).not.toHaveProperty('oplConversationCounts')
+    const log = {
+      header: h.session.header,
+      events: h.events(),
+      inheritedEventCount: h.session.inheritedEventCount,
+      eventState: 'shared-frozen' as const,
+    }
     for (const seed of [{}, old]) {
-      expect(projections.restoreFloor(seed)).toBe(0)
-      const restored = projections.restore(
-        seed,
-        h.events(),
-        SessionLogOffset(0),
-        h.session.header,
-        SessionLogOffset(h.events().length),
-      )
+      const restored = restoreCheckpoint(ctx, seed, log)
       expect(restored.snapshot.values.oplConversationCounts).toEqual({ turns: 1, steps: 1 })
     }
     const corrupt = {
       oplConversationCounts: { ...row, val: { ...h.state(), counts: { turns: 99, steps: 99 } } },
     }
-    expect(projections.viewCheckpoint(corrupt)).not.toHaveProperty('oplConversationCounts')
-    expect(() =>
-      projections.restore(
-        corrupt,
-        h.events(),
-        SessionLogOffset(0),
-        h.session.header,
-        h.session.inheritedEventCount,
-      ),
-    ).toThrow('Counts differ')
+    expect(restoreCheckpoint(ctx, corrupt, log).snapshot.values.oplConversationCounts).toEqual({
+      turns: 1,
+      steps: 1,
+    })
   })
 })

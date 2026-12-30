@@ -97,7 +97,7 @@ import { minimaxExecutionRegion, saveMinimaxExecutionRegion } from './minimax-ex
 import { oplProfilePath } from '../../shared/host/profile-paths.ts'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { sameWorkingDirectory } from './harness-types.ts'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-workspace'
@@ -3692,8 +3692,8 @@ export class HarnessService {
     if (this.officialModelCatalogPending) return this.officialModelCatalogPending
     const pending = (
       invokeHostRemote(this.ctx, {
-        namespace: 'session',
-        method: 'modelCatalog',
+        namespace: 'models',
+        method: 'catalog',
         args: {},
       }) as Promise<ModelCatalog>
     ).then((catalog) => {

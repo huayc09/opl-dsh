@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import Storage, { type KvUnit, type StorageBackend } from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
-import SessionStore, { Session, SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import {
   createAssistantMessage,
@@ -99,6 +101,7 @@ async function fixture() {
     ctx.storage.backend.register('fixture', backend)
     ctx.provide('storageDomain')
     ctx.set('storageDomain', new DomainFacility(ctx, { backend: 'fixture' }))
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(SessionStore)
@@ -107,7 +110,8 @@ async function fixture() {
         scope.provide('sessionController', sessionHistoryFixture(ctx))
       },
     })
-    const session = ctx.sessions.create(SessionId('source-session'), {
+    const session = await createLiveSession(ctx, {
+      id: SessionId('source-session'),
       ...(options.seed === undefined ? {} : { seed: options.seed }),
     })
     if (options.seed === undefined) {

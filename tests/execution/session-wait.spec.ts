@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import type {
   SessionController,
   SessionEventFrame,
@@ -21,8 +23,9 @@ afterEach(async () => {
 async function fixture() {
   const ctx = new Context()
   cleanups.push(() => ctx.fiber.dispose())
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
-  const session = ctx.sessions.create(SessionId('official-wait'))
+  const session = await createLiveSession(ctx, { id: SessionId('official-wait') })
   let running = false
   let pendingInput: SessionState['pendingInput'] = []
   const state = vi.fn(async (): Promise<SessionState> => ({

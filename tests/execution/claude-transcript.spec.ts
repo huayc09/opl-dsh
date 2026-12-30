@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import type { HarnessSession } from '../../src/execution/contracts/sessions.ts'
 import { NativeHarnessConversations } from '../../src/execution/host/native-conversations.ts'
+import { createTestSession } from '../support/session.ts'
 import {
   acpUpdatesForClaudeEvent,
   type AcpUpdate,
@@ -381,7 +382,7 @@ describe('Claude projection drops anything without a usable tool call id', () =>
 
 describe('Claude tool updates in the official Session log', () => {
   test.each([false, true])('persists tool arguments and output with is_error=%s', (isError) => {
-    const session = Session.create(SessionId('claude-transcript-test'))
+    const session = createTestSession(SessionId('claude-transcript-test'))
     session.append('turn/start', { turn: 1 })
     session.append('step/start', { turn: 1, step: 1 })
     const ctx = { sessions: { get: () => session } } as unknown as Context

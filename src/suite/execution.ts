@@ -52,6 +52,7 @@ export const inject = [
   'workspaceRegistry',
   'permissionPresets',
   'sessionController',
+  'sessionData',
   'sandboxPolicy',
   'approval',
 ]

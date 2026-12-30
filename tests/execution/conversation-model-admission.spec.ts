@@ -13,7 +13,7 @@ import {
   modelSelectionProjectionDefinition,
   type ModelSelection,
 } from '@deepseek-ai/dsh-agent'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,6 +24,7 @@ import { installConversationRequest } from '../../src/execution/host/conversatio
 import { assertOfmModelAvailable } from '../../src/execution/host/model-admission.ts'
 import { testPeerConnection } from '../test-peer.ts'
 import { HarnessSessionStore } from '../../src/execution/host/session-store.ts'
+import { createTestSession } from '../support/session.ts'
 
 const provider = 'our-free-model'
 const ling = 'inclusionai/ling-3.1-flash-1019-free'
@@ -74,7 +75,7 @@ async function fixture(
   const adapter = new Source()
   const registration = ctx.llm.registerAdapter([provider, 'other-channel'], adapter)
   cleanups.push(() => ctx.fiber.dispose())
-  const session = Session.create(SessionId('admission-session'))
+  const session = createTestSession(SessionId('admission-session'))
   const choice: ModelSelection = {
     provider,
     model,

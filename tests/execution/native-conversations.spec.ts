@@ -5,7 +5,9 @@ import { HarnessService } from '../../src/execution/host/harness.ts'
 import { HarnessSessionStore } from '../../src/execution/host/session-store.ts'
 import { describe, it, expect, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { Session } from '@deepseek-ai/dsh-session-store'
+import { createTestSessionFromData, testSessionData } from '../support/session.ts'
 import { setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
 import { setApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
 import type { HarnessSession } from '../../src/execution/contracts/sessions.ts'
@@ -18,14 +20,8 @@ import { testPeerConnection } from '../test-peer.ts'
 function setup() {
   const sessions = new Map<string, Session>()
   const agents = new Map<string, any>()
-  const create = vi.fn(async (options: any) => {
-    const session = Session.create(options.sessionId, options.seed, {
-      version: SESSION_FORMAT_VERSION,
-      id: options.sessionId,
-      createdAt: Date.now(),
-      isSeeded: false,
-      cwd: options.meta.cwd,
-    })
+  const createFromData = vi.fn(async (data: any) => {
+    const session = createTestSessionFromData(data, 'create')
     sessions.set(session.id, session)
     const agent = { session, status: 'idle', followup: vi.fn() }
     agents.set(session.id, agent)
@@ -43,7 +39,8 @@ function setup() {
     get: (name: string) => (name === 'permissionPresets' ? { set: permissionSet } : undefined),
     effect: vi.fn(),
     sessions: { get: (id: string) => sessions.get(id), flush: vi.fn(async () => {}) },
-    agents: { get: (id: string) => agents.get(id), create },
+    sessionData: testSessionData,
+    agents: { get: (id: string) => agents.get(id), createFromData },
     sessionController: {
       resolveAgent: async (id: string) =>
         agents.has(id) ? { agent: agents.get(id) } : { error: { code: 'session/not-found' } },
@@ -87,7 +84,7 @@ function setup() {
   }
   return {
     ctx,
-    create,
+    createFromData,
     invoke,
     record,
     sessions,
@@ -139,7 +136,7 @@ describe('ordinary official conversations for external tasks', () => {
       // Startup preloads the shared model catalog without reopening any Session.
       expect(
         vi.mocked(ctx.typertGateway.invoke).mock.calls.map(([r]) => [r.namespace, r.method]),
-      ).toEqual([['session', 'modelCatalog']])
+      ).toEqual([['models', 'catalog']])
       expect(await store.load()).toHaveLength(40)
     } finally {
       await service?.dispose()
@@ -196,11 +193,11 @@ describe('ordinary official conversations for external tasks', () => {
   ] as const)(
     'creates %s with the official %s preset and its approval policy',
     async (sandbox, preset, approval) => {
-      const { bridge, record, create, permissionSet } = setup()
+      const { bridge, record, createFromData, permissionSet } = setup()
       record.sandbox = sandbox
       await bridge.ensure(record, async () => {})
       expect(permissionSet).toHaveBeenCalledWith(expect.any(Session), preset)
-      const seed = create.mock.calls[0]![0].seed
+      const seed = createFromData.mock.calls[0]![0].snapshotEvents()
       expect(seed.filter((e: any) => e.type === 'permission/preset').at(-1)?.data).toEqual({
         preset,
       })
@@ -210,16 +207,16 @@ describe('ordinary official conversations for external tasks', () => {
     },
   )
   it('imports historical turns before driver creation without executing them and preserves all original identities', async () => {
-    const { bridge, record, create, sessions, attachSession, invoke } = setup()
+    const { bridge, record, createFromData, sessions, attachSession, invoke } = setup()
     const original = structuredClone(record)
     const persist = vi.fn(async () => {})
     await Promise.all([bridge.ensure(record, persist), bridge.ensure(record, persist)])
-    expect(create).toHaveBeenCalledTimes(1)
+    expect(createFromData).toHaveBeenCalledTimes(1)
     expect(persist).toHaveBeenCalledTimes(1)
     expect(record).toEqual({ ...original, nativeSessionId: 'session-harness-history' })
     expect(attachSession).toHaveBeenCalledExactlyOnceWith('session-harness-history')
     expect(invoke.mock.calls.some(([request]) => request.method === 'create')).toBe(false)
-    const seed = create.mock.calls[0]![0].seed
+    const seed = createFromData.mock.calls[0]![0].snapshotEvents()
     expect(seed.find((event: any) => event.surfaceOp)?.type).toBe('system/message')
     const imported = sessions.get(record.nativeSessionId!)!
     const head = imported.snapshotEvents().find((event) => event.type === 'system/message')!
@@ -262,14 +259,14 @@ describe('ordinary official conversations for external tasks', () => {
     const length = session.seq
     await bridge.ensure(record, persist)
     expect(session.seq).toBe(length)
-    expect(create).toHaveBeenCalledTimes(1)
+    expect(createFromData).toHaveBeenCalledTimes(1)
   })
 
   it('does not migrate an active turn or replace a conflict with a new identity', async () => {
-    const { bridge, record, create } = setup()
+    const { bridge, record, createFromData } = setup()
     record.turns[0]!.state = 'running'
     await expect(bridge.ensure(record, async () => {})).rejects.toThrow('活动外部会话不能迁移')
-    expect(create).not.toHaveBeenCalled()
+    expect(createFromData).not.toHaveBeenCalled()
   })
 
   it('preserves a human permission change when reopening an already bound conversation', async () => {

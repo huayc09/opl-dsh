@@ -10,12 +10,13 @@ import {
   type ImageAttachmentRef,
   type SaveImageAttachment,
 } from '@deepseek-ai/dsh-attachment'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionPromptRequest } from '@deepseek-ai/dsh-api-session-controller/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HarnessService } from '../../src/execution/host/harness.ts'
 import type { MessageEditSend } from '../../src/execution/contracts/message-edit.ts'
+import { createTestSession } from '../support/session.ts'
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==',
@@ -74,7 +75,7 @@ async function fixture(withAttachments = true) {
         attachments = new FixtureAttachments(ctx)
       },
     })
-  const session = Session.create(SessionId('image-edit-context'))
+  const session = createTestSession(SessionId('image-edit-context'))
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   const original = session.append(

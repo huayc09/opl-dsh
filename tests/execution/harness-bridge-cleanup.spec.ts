@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../support/session.ts'
 
 import { HarnessService } from '../../src/execution/host/harness.ts'
 import { adapterFor } from '../../src/execution/host/adapters/index.ts'
@@ -240,7 +241,7 @@ describe('message edit history diagnostics', () => {
       'unclassified',
     ],
   ])('logs the local phase and known local error category only (%s)', async (error, code) => {
-    const session = Session.create(SessionId('owned-official-session'))
+    const session = createTestSession(SessionId('owned-official-session'))
     const warn = vi.fn()
     const saved = record()
     const service: HarnessService = Object.assign(

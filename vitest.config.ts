@@ -37,5 +37,9 @@ export default defineConfig({
       },
     },
   ],
-  test: { include: ['tests/**/*.spec.{ts,tsx}'], exclude: ['tests/**/*.e2e.ts'] },
+  test: {
+    include: ['tests/**/*.spec.{ts,tsx}'],
+    exclude: ['tests/**/*.e2e.ts'],
+    setupFiles: ['./tests/setup/environment.ts'],
+  },
 })

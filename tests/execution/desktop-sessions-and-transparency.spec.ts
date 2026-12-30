@@ -104,8 +104,8 @@ function setupHarnessContext(
       resolve: async () => ({ value: 'test-gateway-key' }),
     },
     typertGateway: {
-      invoke: async ({ method }: { method: string }) => {
-        if (method === 'modelCatalog') {
+      invoke: async ({ namespace, method }: { namespace: string; method: string }) => {
+        if (namespace === 'models' && method === 'catalog') {
           return {
             default: { provider: 'opl-gateway', model: 'codex::gpt-5.4' },
             groups: [

@@ -361,7 +361,6 @@ describe('OPL domain Agent projection', () => {
         }),
         expect.objectContaining({
           id: 'delegation',
-          isolate: { workflowEngine: true },
           config: [
             expect.objectContaining({ id: 'tool-subagent-control', config: { interrupt: false } }),
             expect.objectContaining({
@@ -377,8 +376,6 @@ describe('OPL domain Agent projection', () => {
               id: 'tool-subagent-fork',
               config: { provider: 'fork', toolName: 'subagent_fork' },
             }),
-            expect.objectContaining({ id: 'workflow-ptc', config: { provider: 'spawn' } }),
-            expect.objectContaining({ id: 'tool-workflow' }),
           ],
         }),
       ]),
@@ -386,6 +383,12 @@ describe('OPL domain Agent projection', () => {
     for (const id of ['tool-schedule', 'tool-plugin-manager', 'tool-plugin-market']) {
       expect(plugins.some((plugin) => plugin.id === id)).toBe(false)
     }
+    // DSH 0.4 removed the workflow engine and its tools. A domain preset must
+    // not carry rows that can no longer resolve, or every such preset is broken.
+    for (const id of ['workflow-ptc', 'tool-workflow']) {
+      expect(plugins.some((plugin) => plugin.id === id)).toBe(false)
+    }
+    expect(plugins.find((plugin) => plugin.id === 'delegation')?.isolate).toBeUndefined()
   })
 })
 

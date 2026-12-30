@@ -97,6 +97,29 @@ it('routes candidate selection to the execution owner without granting arbitrary
   }
 })
 
+it('routes the official model catalog namespace and refuses the retired Session method', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'opl-model-catalog-control-'))
+  const file = join(dir, 'control.json')
+  const catalog = { default: null, groups: [] }
+  const invoke = vi.fn(async () => catalog)
+  const stop = await startBridge({ invoke } as unknown as TypertGateway, file)
+  try {
+    const binding = readBinding(file)
+    const allowed = await rpc(binding, { namespace: 'models', method: 'catalog', args: {} })
+    expect(allowed).toEqual({ status: 200, json: { ok: true, value: catalog } })
+    expect(invoke).toHaveBeenCalledWith(
+      expect.objectContaining({ namespace: 'models', method: 'catalog', args: {}, peer }),
+    )
+    invoke.mockClear()
+    const retired = await rpc(binding, { namespace: 'session', method: 'modelCatalog', args: {} })
+    expect(retired).toEqual({ status: 403, json: { error: 'method not allowed' } })
+    expect(invoke).not.toHaveBeenCalled()
+  } finally {
+    await stop()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 it('allows catalog and conversation editing through authenticated execution control', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'opl-execution-control-'))
   const invoke = vi.fn(async () => ({ ok: true }))

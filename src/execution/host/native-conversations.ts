@@ -11,7 +11,15 @@ import {
   createToolResultMessage,
   type ToolCallId,
 } from '@deepseek-ai/dsh-llm'
-import { SessionId, Session, type TurnEndReason } from '@deepseek-ai/dsh-session'
+import {
+  buildSessionHeader,
+  checkSessionLog,
+  SessionId,
+  type Session,
+  type TurnEndReason,
+} from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { Session as SessionStoreSession } from '@deepseek-ai/dsh-session-store'
 import type { SessionRequestId } from '@deepseek-ai/dsh-api-session-controller/types'
 import { setHarnessPermissions } from './permissions.ts'
 import type { HarnessSession, HarnessTurn } from '../contracts/sessions.ts'
@@ -144,20 +152,6 @@ export class NativeHarnessConversations {
     const resolved = await this.ctx.sessionController.resolveAgent(SessionId(id))
     if ('error' in resolved) {
       if (resolved.error.code !== 'session/not-found') throw resolved.error
-      // Seed before the official driver is constructed. Appending historical turns
-      // to an already-created driver would leave its next-turn counter stale.
-      const seed = Session.create(SessionId(id))
-      setHarnessPermissions(this.ctx, seed, record.sandbox)
-      seed.append('model/selection', record.modelRef)
-      for (const turn of record.turns) {
-        if (
-          ['queued', 'running', 'waiting_child', 'waiting_approval', 'waiting_input'].includes(
-            turn.state,
-          )
-        )
-          throw Error('活动外部会话不能迁移')
-        this.importTurn(seed, record, turn)
-      }
       // agentPresets is an optional public service, also used by the official
       // Session controller. Its mounted composition must match ordinary chats.
       const presets = this.ctx.get('agentPresets') as
@@ -167,19 +161,41 @@ export class NativeHarnessConversations {
           }
         | undefined
       const preset = presets && (await presets.resolve())
-      const handle = await this.ctx.agents.create({
-        sessionId: SessionId(id),
-        meta: { cwd: record.cwd, ...(preset ? { agentPreset: preset.id } : {}) },
-        seed: seed.snapshotEvents(),
-        agentOptions: record.modelRef,
-        ...(preset && presets
-          ? {
-              setup: async (agentCtx: Context) => {
-                await presets.mount(agentCtx, preset.id)
-              },
-            }
-          : {}),
-      })
+      const meta = { cwd: record.cwd, ...(preset ? { agentPreset: preset.id } : {}) }
+      // Seed before the official driver is constructed. Appending historical turns
+      // to an already-created driver would leave its next-turn counter stale.
+      for (const turn of record.turns) {
+        if (
+          ['queued', 'running', 'waiting_child', 'waiting_approval', 'waiting_input'].includes(
+            turn.state,
+          )
+        )
+          throw Error('活动外部会话不能迁移')
+      }
+      const header = buildSessionHeader(SessionId(id), meta)
+      const seedData = new ArraySessionData(
+        checkSessionLog(SessionId(id), header, [], undefined, 'snapshot'),
+        this.ctx.sessionData,
+      )
+      const seed = SessionStoreSession.fromData(seedData, { mode: 'create' })
+      setHarnessPermissions(this.ctx, seed, record.sandbox)
+      seed.append('model/selection', record.modelRef)
+      for (const turn of record.turns) this.importTurn(seed, record, turn)
+      const handle = await this.ctx.agents.createFromData(
+        await this.ctx.sessionData.create(SessionId(id), meta, {
+          seed: await seedData.readEvents(),
+        }),
+        {
+          agentOptions: record.modelRef,
+          ...(preset && presets
+            ? {
+                setup: async (agentCtx: Context) => {
+                  await presets.mount(agentCtx, preset.id)
+                },
+              }
+            : {}),
+        },
+      )
       this.ctx.effect(() => () => handle.dispose())
       await this.ctx.sessions.flush(handle.agent.session)
     }

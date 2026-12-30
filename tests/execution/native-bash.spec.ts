@@ -549,9 +549,18 @@ describe('ordinary conversation full-access binding', () => {
         snapshot: () => ({ values: { modelSelection: { next: current } } }),
       },
       typertGateway: {
-        invoke: async ({ method, args }: { method: string; args?: any }) => {
-          if (method === 'modelCatalog') return { default: current, groups: [] }
-          if (method === 'selectModel') current = args.request
+        invoke: async ({
+          namespace,
+          method,
+          args,
+        }: {
+          namespace: string
+          method: string
+          args?: any
+        }) => {
+          if (namespace === 'models' && method === 'catalog')
+            return { default: current, groups: [] }
+          if (namespace === 'session' && method === 'selectModel') current = args.request
           return undefined
         },
       },

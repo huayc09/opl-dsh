@@ -1,10 +1,12 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
-  ModelCatalog,
-  ModelReasoning,
   ModelSelection,
 } from '@deepseek-ai/dsh-api-session-controller/types'
+import type {
+  ModelCatalog,
+  ModelReasoning,
+} from '@deepseek-ai/dsh-api-settings-controller/types'
 import {
   IconCheckOutlineRegular,
   IconChevronDownOutlineRegular,

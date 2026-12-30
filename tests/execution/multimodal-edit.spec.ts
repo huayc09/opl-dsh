@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Session, SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../support/session.ts'
 import { createSystemMessage, createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
 import { AttachmentId, type ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -56,7 +57,7 @@ async function fixture() {
   await mkdir(tempDirectory, { recursive: true })
   const root = await mkdtemp(join(tempDirectory, 'edit-'))
   roots.push(root)
-  const session = Session.create(SessionId('multimodal-message-edit'))
+  const session = createTestSession(SessionId('multimodal-message-edit'))
   const first = image('1'),
     second = image('2')
   session.append('turn/start', { turn: 1 })
@@ -274,7 +275,7 @@ describe('image-preserving edit admission', () => {
     f.session.append('step/start', { turn: 2, step: 1 })
     await f.edits.commit(f.agent, 2, 1, new AbortController().signal, f.flush)
     const seed = JSON.parse(await readFile(f.eventFile, 'utf8')) as SessionEvent[]
-    const session = Session.create(f.session.id, seed)
+    const session = createTestSession(f.session.id, seed)
     const store = await reloadStore(f.root)
     const agent = agentFor(session)
     const recovered = new MessageEditTransactions(store)

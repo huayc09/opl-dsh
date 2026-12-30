@@ -24,7 +24,7 @@ export interface GatewayModelEdit {
 }
 export interface HarnessSelection {
   current: import('@deepseek-ai/dsh-api-session-controller/types').ModelSelection | null
-  groups: import('@deepseek-ai/dsh-api-session-controller/types').ModelCatalog['groups']
+  groups: import('@deepseek-ai/dsh-api-settings-controller/types').ModelCatalog['groups']
   combination?: string
   /** External CLI effort must not be overwritten by the native provider projection. */
   effortSource?: 'harness'

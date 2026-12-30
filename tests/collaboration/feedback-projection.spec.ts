@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId, SessionLogOffset, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
+import {
+  MemorySessionDataService,
+  checkpointRowsOf,
+  createUnpublishedSession,
+  restoreCheckpoint,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { ApprovalRequestId } from '@deepseek-ai/dsh-user-approval'
 import { feedbackSessionFacts } from '../../src/collaboration/host/feedback/session-facts.ts'
@@ -41,27 +47,27 @@ describe('feedback session recovery facts', () => {
   it('refolds a version 2 approval cache from the durable log', async () => {
     const ctx = new Context()
     try {
+      new MemorySessionDataService(ctx)
       const registry = new SessionProjectionRegistry(ctx)
       const handle = await registry.register(feedbackSessionFacts)
-      const session = Session.create(SessionId('feedback-cache'))
+      const session = await createUnpublishedSession(ctx, { id: SessionId('feedback-cache') })
       session.append('turn/start', { turn: 1 })
       const ask = session.append('approval/asked', { id: ApprovalRequestId('a'), toolName: 'Bash' })
       const current = handle.stateOf(session)
+      const rows = checkpointRowsOf(ctx, session)
       const old = {
         taskFeedbackFacts: {
-          ...registry.checkpoint(session).taskFeedbackFacts!,
+          ...rows.taskFeedbackFacts!,
           ver: 2,
           val: { ...current, pendingApprovals: { a: true } },
         },
       }
-      expect(registry.restoreFloor(old)).toBe(0)
-      const restored = registry.restore(
-        old,
-        session.snapshotEvents(),
-        SessionLogOffset(0),
-        session.header,
-        session.inheritedEventCount,
-      )
+      const restored = restoreCheckpoint(ctx, old, {
+        header: session.header,
+        events: session.snapshotEvents(),
+        inheritedEventCount: session.inheritedEventCount,
+        eventState: 'shared-frozen',
+      })
       expect(restored.checkpoint.taskFeedbackFacts).toMatchObject({
         ver: 3,
         val: { pendingApprovals: { a: { seq: Number(ask.seq), toolName: 'Bash' } } },

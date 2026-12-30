@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../support/session.ts'
 import { createSystemMessage, createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionPromptRequest } from '@deepseek-ai/dsh-api-session-controller/types'
@@ -12,7 +13,7 @@ import type { EditIntent } from '../../src/execution/host/message-edit-store.ts'
 import { messageEditMarker } from '../../src/execution/contracts/message-edit.ts'
 
 function fixture() {
-  const session = Session.create(SessionId('owned-message-edit'))
+  const session = createTestSession(SessionId('owned-message-edit'))
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   session.append(

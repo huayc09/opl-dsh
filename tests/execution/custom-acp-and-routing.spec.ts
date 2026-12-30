@@ -167,9 +167,18 @@ describe('custom standard ACP engines and flexible routing', () => {
         snapshot: () => ({ values: { modelSelection: { next: currentSelection } } }),
       },
       typertGateway: {
-        invoke: async ({ method, args }: { method: string; args?: any }) => {
-          if (method === 'modelCatalog') return { default: currentSelection, groups: [] }
-          if (method === 'selectModel') {
+        invoke: async ({
+          namespace,
+          method,
+          args,
+        }: {
+          namespace: string
+          method: string
+          args?: any
+        }) => {
+          if (namespace === 'models' && method === 'catalog')
+            return { default: currentSelection, groups: [] }
+          if (namespace === 'session' && method === 'selectModel') {
             currentSelection = {
               provider: args.request.provider,
               model: args.request.model,
@@ -328,10 +337,18 @@ describe('custom standard ACP engines and flexible routing', () => {
         }),
       },
       typertGateway: {
-        invoke: async ({ method, args }: { method: string; args?: any }) => {
-          if (method === 'modelCatalog')
+        invoke: async ({
+          namespace,
+          method,
+          args,
+        }: {
+          namespace: string
+          method: string
+          args?: any
+        }) => {
+          if (namespace === 'models' && method === 'catalog')
             return { default: { provider: 'opl-gateway', model: 'deepseek-flash' }, groups: [] }
-          if (method === 'selectModel' && args?.request?.sessionId) {
+          if (namespace === 'session' && method === 'selectModel' && args?.request?.sessionId) {
             selections[args.request.sessionId] = {
               provider: args.request.provider,
               model: args.request.model,

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, type GenerateOptions } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { SessionId, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { createTestSession } from '../support/session.ts'
 import { afterEach, expect, it, vi } from 'vitest'
 import { qwenCodeAdapter, QWEN_MODEL } from '../../src/execution/host/adapters/qwen/index.ts'
 import { defaultExecutionCatalog, ExecutionCatalogStore } from '../../src/execution/host/catalog.ts'
@@ -71,7 +72,7 @@ it('projects Qwen request deltas per native turn and excludes restored ACP usage
     await catalogStore.dispose()
   }
   const nativeId = SessionId('native-qwen-session')
-  const native = Session.create(nativeId, undefined, {
+  const native = createTestSession(nativeId, undefined, {
     version: SESSION_FORMAT_VERSION,
     id: nativeId,
     createdAt: 0,
@@ -94,8 +95,8 @@ it('projects Qwen request deltas per native turn and excludes restored ACP usage
     },
     sessionProjections: { snapshot: () => ({ values: { modelSelection: { next: ref } } }) },
     typertGateway: {
-      invoke: async ({ method }: { method: string }) => {
-        if (method === 'modelCatalog') return { default: ref, groups: [] }
+      invoke: async ({ namespace, method }: { namespace: string; method: string }) => {
+        if (namespace === 'models' && method === 'catalog') return { default: ref, groups: [] }
         if (['selectModel', 'rename', 'cancel'].includes(method)) return {}
         throw Error(`Unexpected native invocation: ${method}`)
       },
